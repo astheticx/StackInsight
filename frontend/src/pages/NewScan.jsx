@@ -44,6 +44,7 @@ function ErrorAlert({ message }) {
 }
 
 function FindingItem({ finding }) {
+  const [aiOpen, setAiOpen] = useState(false)
   const lines =
     finding.start_line === finding.end_line
       ? `Line ${finding.start_line}`
@@ -82,6 +83,40 @@ function FindingItem({ finding }) {
               {o}
             </span>
           ))}
+        </div>
+      )}
+
+      {finding.ai_analysis && (
+        <div className="pt-2 border-t border-gray-800">
+          <button
+            onClick={() => setAiOpen(!aiOpen)}
+            className="flex items-center gap-2 text-xs font-medium text-cyan-400 hover:text-cyan-300 transition-colors cursor-pointer"
+          >
+            <span className="text-[10px]">{aiOpen ? '▼' : '▶'}</span>
+            🤖 AI Analysis
+          </button>
+          {aiOpen && (
+            <div className="mt-3 space-y-3 text-sm">
+              <div>
+                <p className="text-gray-500 text-xs uppercase tracking-wider font-medium mb-1">Explanation</p>
+                <p className="text-gray-300 leading-relaxed">{finding.ai_analysis.explanation}</p>
+              </div>
+              <div>
+                <p className="text-gray-500 text-xs uppercase tracking-wider font-medium mb-1">Risk</p>
+                <p className="text-gray-300 leading-relaxed">{finding.ai_analysis.risk}</p>
+              </div>
+              <div>
+                <p className="text-gray-500 text-xs uppercase tracking-wider font-medium mb-1">Recommendation</p>
+                <p className="text-gray-300 leading-relaxed">{finding.ai_analysis.recommendation}</p>
+              </div>
+              {finding.ai_analysis.secure_code && (
+                <div>
+                  <p className="text-gray-500 text-xs uppercase tracking-wider font-medium mb-1">Suggested Fix</p>
+                  <pre className="bg-gray-950 border border-gray-700 rounded-lg p-3 text-xs text-green-300 overflow-x-auto whitespace-pre-wrap">{finding.ai_analysis.secure_code}</pre>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>

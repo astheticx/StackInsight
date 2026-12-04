@@ -2,6 +2,12 @@ from pydantic import BaseModel
 from typing import List, Optional
 from app.schemas.repository import RepositoryInfo
 
+class AIAnalysis(BaseModel):
+    explanation: str
+    risk: str
+    recommendation: str
+    secure_code: Optional[str] = None
+
 
 class Finding(BaseModel):
     scanner: str = "semgrep"
@@ -14,6 +20,7 @@ class Finding(BaseModel):
     end_line: int
     cwe: List[str] = []
     owasp: List[str] = []
+    ai_analysis: Optional[AIAnalysis] = None
 
 
 class SeveritySummary(BaseModel):
@@ -31,3 +38,4 @@ class ScanResponse(BaseModel):
     total_findings: int = 0
     severity_summary: SeveritySummary
     findings: List[Finding] = []
+    ai_analysis_available: bool = False

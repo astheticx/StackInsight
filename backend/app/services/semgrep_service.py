@@ -159,6 +159,14 @@ def scan_repository(repository_url: str) -> Dict[str, Any]:
         raw_results = raw_semgrep_output.get("results", [])
         findings, severity_summary = normalize_semgrep_results(raw_results, clone_path)
 
+        # Phase 4: AI-assisted vulnerability analysis (graceful fallback)
+        ai_available = False
+        try:
+            from app.services.ai_service import analyze_findings as ai_analyze
+            findings, ai_available = ai_analyze(findings)
+        except Exception:
+            pass
+
         return {
             "status": "completed",
             "repository": {
@@ -170,6 +178,7 @@ def scan_repository(repository_url: str) -> Dict[str, Any]:
             "total_findings": len(findings),
             "severity_summary": severity_summary.model_dump(),
             "findings": [f.model_dump() for f in findings],
+            "ai_analysis_available": ai_available,
         }
     finally:
         cleanup_directory(tmp_dir)
