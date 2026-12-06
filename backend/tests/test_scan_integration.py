@@ -1,9 +1,44 @@
+from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
 
 from app.schemas.scan import Finding
-from app.services.semgrep_service import scan_repository
+from app.services.semgrep_service import (
+    _create_scan_temp_directory,
+    _scan_temp_directory_parent,
+    scan_repository,
+)
+
+
+class ScanTempDirectoryTests(unittest.TestCase):
+    def test_windows_scan_temp_directory_uses_project_location(self):
+        project_root = Path(__file__).resolve().parents[2]
+        with patch("app.services.semgrep_service.sys.platform", "win32"):
+            self.assertEqual(_scan_temp_directory_parent(), project_root)
+
+            with patch(
+                "app.services.semgrep_service.tempfile.mkdtemp",
+                return_value=str(project_root / "stackinsight_scan_test"),
+            ) as make_temp_dir:
+                _create_scan_temp_directory()
+
+        make_temp_dir.assert_called_once_with(
+            prefix="stackinsight_scan_",
+            dir=str(project_root),
+        )
+
+    def test_non_windows_scan_temp_directory_uses_default_temp_location(self):
+        with patch("app.services.semgrep_service.sys.platform", "linux"):
+            self.assertIsNone(_scan_temp_directory_parent())
+
+            with patch(
+                "app.services.semgrep_service.tempfile.mkdtemp",
+                return_value="/tmp/stackinsight_scan_test",
+            ) as make_temp_dir:
+                _create_scan_temp_directory()
+
+        make_temp_dir.assert_called_once_with(prefix="stackinsight_scan_")
 
 
 class CombinedScanTests(unittest.TestCase):
@@ -16,17 +51,31 @@ class CombinedScanTests(unittest.TestCase):
             severity="MEDIUM",
             file_path="requirements.txt",
         )
-        received_osv_path = []
+        checkov_finding = Finding(
+            scanner="checkov",
+            rule_id="CKV_DOCKER_2",
+            title="Ensure HEALTHCHECK exists",
+            description="Check failed.",
+            severity="INFO",
+            file_path="Dockerfile",
+        )
+        received_scanner_paths = []
+        analysis_calls = []
 
         def clone_repo(_url, clone_path):
             clone_path.mkdir(parents=True)
 
         def run_osv(clone_path):
-            received_osv_path.append(clone_path)
+            received_scanner_paths.append(clone_path)
             return [osv_finding]
 
+        def run_checkov(clone_path):
+            received_scanner_paths.append(clone_path)
+            return [checkov_finding]
+
         def analyze(findings):
-            self.assertEqual(len(findings), 2)
+            analysis_calls.append(findings)
+            self.assertEqual(len(findings), 3)
             return findings, True
 
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -60,20 +109,25 @@ class CombinedScanTests(unittest.TestCase):
                 "app.services.osv_service.scan_osv_repository",
                 side_effect=run_osv,
             ), patch(
+                "app.services.checkov_service.scan_checkov_repository",
+                side_effect=run_checkov,
+            ), patch(
                 "app.services.ai_service.analyze_findings",
                 side_effect=analyze,
             ):
                 result = scan_repository("https://github.com/example/repo")
 
-        self.assertEqual(len(received_osv_path), 1)
-        self.assertEqual(clone.call_args.args[1], received_osv_path[0])
-        self.assertEqual(result["total_findings"], 2)
+        self.assertEqual(len(received_scanner_paths), 2)
+        self.assertTrue(all(path == clone.call_args.args[1] for path in received_scanner_paths))
+        self.assertEqual(result["total_findings"], 3)
         self.assertEqual(result["severity_summary"]["high"], 1)
         self.assertEqual(result["severity_summary"]["medium"], 1)
+        self.assertEqual(result["severity_summary"]["info"], 1)
         self.assertTrue(result["ai_analysis_available"])
+        self.assertEqual(len(analysis_calls), 1)
         self.assertEqual(
             {finding["scanner"] for finding in result["findings"]},
-            {"semgrep", "osv-scanner"},
+            {"semgrep", "osv-scanner", "checkov"},
         )
 
     def test_osv_integration_exception_keeps_semgrep_results(self):

@@ -305,7 +305,16 @@ function FindingCard({ finding, index }) {
       ? finding.ai_analysis
       : null
   const hasDetails =
-    Boolean(finding.description || location || finding.rule_id || cwe.length || owasp.length || analysis)
+    Boolean(
+      finding.description ||
+      location ||
+      finding.rule_id ||
+      finding.resource ||
+      finding.guideline ||
+      cwe.length ||
+      owasp.length ||
+      analysis
+    )
 
   return (
     <article className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900/80 transition-colors hover:border-slate-700">
@@ -416,6 +425,28 @@ function FindingCard({ finding, index }) {
               <p className="whitespace-pre-line text-sm leading-relaxed text-slate-300">
                 {finding.description}
               </p>
+            </div>
+          )}
+          {(finding.resource || finding.guideline) && (
+            <div className="grid gap-3 rounded-lg border border-slate-800 bg-slate-900/60 p-3 sm:grid-cols-2">
+              {finding.resource && (
+                <div className="min-w-0">
+                  <h5 className="mb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                    Resource
+                  </h5>
+                  <p className="break-all font-mono text-xs text-slate-300">{finding.resource}</p>
+                </div>
+              )}
+              {finding.guideline && (
+                <div className="min-w-0">
+                  <h5 className="mb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                    Guideline
+                  </h5>
+                  <p className="break-words text-xs leading-relaxed text-cyan-200/80">
+                    {finding.guideline}
+                  </p>
+                </div>
+              )}
             </div>
           )}
           <AIAnalysisPanel analysis={analysis} />

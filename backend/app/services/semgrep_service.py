@@ -13,7 +13,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from fastapi import HTTPException
 from app.services.repository_service import parse_github_url, CLONE_TIMEOUT_SECONDS, cleanup_directory
@@ -21,6 +21,22 @@ from app.services.normalization_service import normalize_semgrep_results, summar
 
 SEMGREP_SCAN_TIMEOUT_SECONDS = 180
 logger = logging.getLogger(__name__)
+
+
+def _scan_temp_directory_parent() -> Optional[Path]:
+    if sys.platform == "win32":
+        return Path(__file__).resolve().parents[3]
+    return None
+
+
+def _create_scan_temp_directory() -> str:
+    parent = _scan_temp_directory_parent()
+    options = {"prefix": "stackinsight_scan_"}
+    if parent is not None:
+        options["dir"] = str(parent)
+    tmp_dir = tempfile.mkdtemp(**options)
+    logger.info("Created temporary scan directory at %s", tmp_dir)
+    return tmp_dir
 
 
 def _find_semgrep_binary() -> str:
@@ -152,8 +168,9 @@ def scan_repository(repository_url: str) -> Dict[str, Any]:
     owner, repo_name, canonical_url = parse_github_url(repository_url)
     semgrep_bin = _find_semgrep_binary()
 
-    tmp_dir = tempfile.mkdtemp(prefix="stackinsight_scan_")
+    tmp_dir = _create_scan_temp_directory()
     clone_path = Path(tmp_dir) / repo_name
+    logger.info("Cloning repository for scanning to %s", clone_path)
 
     try:
         _clone_repo(canonical_url, clone_path)
@@ -167,6 +184,20 @@ def scan_repository(repository_url: str) -> Dict[str, Any]:
             findings.extend(scan_osv_repository(clone_path))
         except Exception:
             logger.exception("Unexpected OSV-Scanner integration failure; returning Semgrep findings.")
+
+        try:
+            from app.services.checkov_service import scan_checkov_repository
+            logger.info("Starting Checkov on the existing repository clone.")
+            checkov_findings = scan_checkov_repository(clone_path)
+            findings.extend(checkov_findings)
+            logger.info(
+                "Merged %d Checkov finding(s); unified finding count is %d.",
+                len(checkov_findings),
+                len(findings),
+            )
+        except Exception:
+            logger.exception("Unexpected Checkov integration failure; returning available scanner findings.")
+
         severity_summary = summarize_findings(findings)
 
         # Phase 4: AI-assisted vulnerability analysis (graceful fallback)
@@ -184,7 +215,7 @@ def scan_repository(repository_url: str) -> Dict[str, Any]:
                 "name": repo_name,
                 "url": canonical_url,
             },
-            "scanner": "semgrep + osv-scanner",
+            "scanner": "semgrep + osv-scanner + checkov",
             "total_findings": len(findings),
             "severity_summary": severity_summary.model_dump(),
             "findings": [f.model_dump() for f in findings],

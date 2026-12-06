@@ -25,6 +25,8 @@ class Finding(BaseModel):
     package_version: Optional[str] = None
     ecosystem: Optional[str] = None
     fixed_version: Optional[str] = None
+    resource: Optional[str] = None
+    guideline: Optional[str] = None
 
 
 class SeveritySummary(BaseModel):

@@ -4,3 +4,4 @@ python-dotenv>=1.0.1
 semgrep>=1.179.0
 google-genai>=1.0.0
 cvss>=3.6.0
+checkov>=3.4.14
