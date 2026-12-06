@@ -26,10 +26,10 @@ import {
   ShieldCheck,
   Sparkles,
 } from 'lucide-react'
+import { calculateRiskScore } from '../../utils/riskScore'
 
 const SEVERITIES = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO']
 const EMPTY_FINDINGS = []
-const SEVERITY_POINTS = { CRITICAL: 100, HIGH: 75, MEDIUM: 40, LOW: 15, INFO: 0 }
 const SEVERITY_COLORS = {
   CRITICAL: '#fb7185',
   HIGH: '#fb923c',
@@ -64,8 +64,6 @@ function getStringList(value) {
 function getLocation(finding) {
   const location = [
     finding.file_path,
-    finding.package_name,
-    finding.package,
     finding.location,
     finding.resource,
     finding.path,
@@ -297,6 +295,11 @@ function FindingCard({ finding, index }) {
   const scanner = getScanner(finding)
   const cwe = getStringList(finding.cwe)
   const owasp = getStringList(finding.owasp)
+  const packageDetails = [
+    finding.package_version ? `Version ${finding.package_version}` : null,
+    finding.ecosystem,
+    finding.fixed_version ? `Fix ${finding.fixed_version}` : null,
+  ].filter((value) => typeof value === 'string' && value.trim())
   const analysis =
     finding.ai_analysis && typeof finding.ai_analysis === 'object'
       ? finding.ai_analysis
@@ -331,14 +334,20 @@ function FindingCard({ finding, index }) {
                 : 'Untitled security finding'}
             </h4>
             <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-400">
-              {location && (
+              {(finding.package_name || location) && (
                 <span className="inline-flex min-w-0 items-center gap-1.5 break-all">
                   {finding.package_name || finding.package ? (
                     <Package size={13} className="shrink-0 text-slate-500" />
                   ) : (
                     <FileCode2 size={13} className="shrink-0 text-slate-500" />
                   )}
-                  {location}
+                  {finding.package_name || finding.package ? (
+                    <span>
+                      {finding.package_name || finding.package}
+                      {finding.package_version ? `@${finding.package_version}` : ''}
+                      {location ? ` · ${location}` : ''}
+                    </span>
+                  ) : location}
                 </span>
               )}
               {typeof finding.rule_id === 'string' && finding.rule_id && (
@@ -348,6 +357,18 @@ function FindingCard({ finding, index }) {
                 </span>
               )}
             </div>
+            {packageDetails.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {packageDetails.map((detail) => (
+                  <span
+                    key={detail}
+                    className="rounded-md border border-cyan-400/15 bg-cyan-400/5 px-2 py-1 text-[10px] text-cyan-100/80"
+                  >
+                    {detail}
+                  </span>
+                ))}
+              </div>
+            )}
             {(cwe.length > 0 || owasp.length > 0) && (
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {cwe.map((item, itemIndex) => (
@@ -518,12 +539,7 @@ export default function ScanResultsDashboard({ scanData }) {
       if (finding.ai_analysis && typeof finding.ai_analysis === 'object') analyzedCount += 1
     })
 
-    const recognizedTotal = SEVERITIES.reduce((total, severity) => total + severityCounts[severity], 0)
-    const weightedTotal = SEVERITIES.reduce(
-      (total, severity) => total + severityCounts[severity] * SEVERITY_POINTS[severity],
-      0,
-    )
-    const score = recognizedTotal ? Math.round(weightedTotal / recognizedTotal) : 0
+    const score = calculateRiskScore(severityCounts)
     const level = score >= 85 ? 'CRITICAL' : score >= 50 ? 'HIGH' : score >= 20 ? 'MEDIUM' : 'LOW'
     const rows = [...scannerCounts.entries()]
       .map(([name, count]) => ({ name, count }))

@@ -16,11 +16,15 @@ class Finding(BaseModel):
     description: str
     severity: str  # CRITICAL, HIGH, MEDIUM, LOW, INFO
     file_path: str
-    start_line: int
-    end_line: int
+    start_line: Optional[int] = None
+    end_line: Optional[int] = None
     cwe: List[str] = []
     owasp: List[str] = []
     ai_analysis: Optional[AIAnalysis] = None
+    package_name: Optional[str] = None
+    package_version: Optional[str] = None
+    ecosystem: Optional[str] = None
+    fixed_version: Optional[str] = None
 
 
 class SeveritySummary(BaseModel):

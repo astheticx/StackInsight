@@ -5,6 +5,7 @@ Handles lifecycle, execution security, error states, and cleanup.
 """
 
 import json
+import logging
 import os
 import shutil
 import stat
@@ -16,9 +17,10 @@ from typing import Any, Dict
 
 from fastapi import HTTPException
 from app.services.repository_service import parse_github_url, CLONE_TIMEOUT_SECONDS, cleanup_directory
-from app.services.normalization_service import normalize_semgrep_results
+from app.services.normalization_service import normalize_semgrep_results, summarize_findings
 
 SEMGREP_SCAN_TIMEOUT_SECONDS = 180
+logger = logging.getLogger(__name__)
 
 
 def _find_semgrep_binary() -> str:
@@ -157,7 +159,15 @@ def scan_repository(repository_url: str) -> Dict[str, Any]:
         _clone_repo(canonical_url, clone_path)
         raw_semgrep_output = _run_semgrep(semgrep_bin, clone_path)
         raw_results = raw_semgrep_output.get("results", [])
-        findings, severity_summary = normalize_semgrep_results(raw_results, clone_path)
+        findings, _ = normalize_semgrep_results(raw_results, clone_path)
+
+        # OSV runs on the same clone; its service degrades to no extra findings on failure.
+        try:
+            from app.services.osv_service import scan_osv_repository
+            findings.extend(scan_osv_repository(clone_path))
+        except Exception:
+            logger.exception("Unexpected OSV-Scanner integration failure; returning Semgrep findings.")
+        severity_summary = summarize_findings(findings)
 
         # Phase 4: AI-assisted vulnerability analysis (graceful fallback)
         ai_available = False
@@ -174,7 +184,7 @@ def scan_repository(repository_url: str) -> Dict[str, Any]:
                 "name": repo_name,
                 "url": canonical_url,
             },
-            "scanner": "semgrep",
+            "scanner": "semgrep + osv-scanner",
             "total_findings": len(findings),
             "severity_summary": severity_summary.model_dump(),
             "findings": [f.model_dump() for f in findings],

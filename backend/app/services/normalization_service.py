@@ -72,14 +72,6 @@ def normalize_semgrep_results(
     and computes the severity summary.
     """
     findings: List[Finding] = []
-    summary_counts = {
-        "CRITICAL": 0,
-        "HIGH": 0,
-        "MEDIUM": 0,
-        "LOW": 0,
-        "INFO": 0,
-    }
-
     # Normalize repo_dir path for prefix removal
     repo_dir_str = str(repo_dir.resolve()).replace("\\", "/").rstrip("/")
 
@@ -99,7 +91,6 @@ def normalize_semgrep_results(
         message = extra.get("message", "").strip()
 
         severity = map_severity(raw_severity, metadata)
-        summary_counts[severity] = summary_counts.get(severity, 0) + 1
 
         start_line = item.get("start", {}).get("line", 1)
         end_line = item.get("end", {}).get("line", start_line)
@@ -122,12 +113,28 @@ def normalize_semgrep_results(
         )
         findings.append(finding)
 
-    summary = SeveritySummary(
-        critical=summary_counts["CRITICAL"],
-        high=summary_counts["HIGH"],
-        medium=summary_counts["MEDIUM"],
-        low=summary_counts["LOW"],
-        info=summary_counts["INFO"],
-    )
+    return findings, summarize_findings(findings)
 
-    return findings, summary
+
+def summarize_findings(findings: List[Finding]) -> SeveritySummary:
+    """Count normalized findings by StackInsight severity."""
+    counts = {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "LOW": 0,
+        "INFO": 0,
+    }
+
+    for finding in findings:
+        severity = (finding.severity or "").upper()
+        if severity in counts:
+            counts[severity] += 1
+
+    return SeveritySummary(
+        critical=counts["CRITICAL"],
+        high=counts["HIGH"],
+        medium=counts["MEDIUM"],
+        low=counts["LOW"],
+        info=counts["INFO"],
+    )
