@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import axios from 'axios'
 import ScanResultsDashboard from '../components/scan/ScanResultsDashboard'
-
-const API_BASE = 'http://localhost:8000'
+import { API_BASE_URL } from '../utils/apiBase.js'
 
 function LanguagePill({ lang }) {
   return (
@@ -41,7 +40,7 @@ export default function NewScan() {
 
     try {
       const { data } = await axios.post(
-        `${API_BASE}/api/repositories/prepare`,
+        `${API_BASE_URL}/api/repositories/prepare`,
         { repository_url: url.trim() },
         { timeout: 90_000 }
       )
@@ -71,7 +70,7 @@ export default function NewScan() {
     try {
       const targetUrl = preparedRepo.repository?.url || url.trim()
       const { data } = await axios.post(
-        `${API_BASE}/api/scans/semgrep`,
+        `${API_BASE_URL}/api/scans/semgrep`,
         { repository_url: targetUrl, runtime_url: runtimeUrl.trim() || null },
         { timeout: 600_000 }
       )

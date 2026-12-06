@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import axios from 'axios'
-
-const API_BASE = 'http://localhost:8000'
+import { API_BASE_URL } from '../utils/apiBase.js'
 
 function StatusBadge({ status }) {
   const isConnected = status === 'connected'
@@ -34,7 +33,7 @@ export default function Dashboard() {
 
   useEffect(() => {
     axios
-      .get(`${API_BASE}/api/health`, { timeout: 5000 })
+      .get(`${API_BASE_URL}/api/health`, { timeout: 5000 })
       .then(() => setBackendStatus('connected'))
       .catch(() => setBackendStatus('disconnected'))
   }, [])
@@ -55,17 +54,18 @@ export default function Dashboard() {
         <div className="flex items-center justify-between">
           <div>
             <p className="text-white font-medium">Backend API</p>
-            <p className="text-gray-400 text-xs mt-0.5">{API_BASE}/api/health</p>
+            <p className="text-gray-400 text-xs mt-0.5">{API_BASE_URL}/api/health</p>
           </div>
           <StatusBadge status={backendStatus} />
         </div>
       </div>
 
       <div className="mt-6 bg-cyan-500/5 border border-cyan-500/20 rounded-xl p-5">
-        <p className="text-cyan-300 text-sm font-medium">Phase 1 - Foundation</p>
+        <p className="text-cyan-300 text-sm font-medium">Security analysis pipeline</p>
         <p className="text-gray-400 text-sm mt-1">
-          This is the initial project scaffold. Security scanners, AI analysis, and
-          repository management will be added in upcoming phases.
+          Scan public GitHub repositories with Semgrep, OSV-Scanner, and Checkov.
+          Optionally run ZAP Baseline against a reachable runtime target and review
+          Gemini explanations, cross-scanner correlations, and remediation priorities.
         </p>
       </div>
     </div>
