@@ -665,6 +665,20 @@ export default function ScanResultsDashboard({ scanData }) {
                 <ArrowUpRight size={13} />
               </a>
             )}
+            {scanData.runtime_url && (
+              <div className="mt-3 flex min-w-0 flex-col gap-1 text-xs sm:flex-row sm:items-center sm:gap-2">
+                <span className="shrink-0 font-medium text-slate-500">Runtime target</span>
+                <a
+                  href={scanData.runtime_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="truncate text-cyan-300 transition-colors hover:text-cyan-100"
+                  title={scanData.runtime_url}
+                >
+                  {scanData.runtime_url}
+                </a>
+              </div>
+            )}
           </div>
           <div className="flex items-center gap-4 self-start rounded-xl border border-slate-700/80 bg-slate-950/40 p-4 lg:self-auto">
             <div

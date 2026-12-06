@@ -155,7 +155,7 @@ def _run_semgrep(semgrep_bin: str, target_dir: Path) -> Dict[str, Any]:
     return parsed
 
 
-def scan_repository(repository_url: str) -> Dict[str, Any]:
+def scan_repository(repository_url: str, runtime_url: Optional[str] = None) -> Dict[str, Any]:
     """
     Coordinates the full Semgrep scan lifecycle:
     1. Validates the GitHub URL
@@ -198,6 +198,19 @@ def scan_repository(repository_url: str) -> Dict[str, Any]:
         except Exception:
             logger.exception("Unexpected Checkov integration failure; returning available scanner findings.")
 
+        if runtime_url:
+            try:
+                from app.services.zap_service import scan_zap_target
+                zap_findings = scan_zap_target(runtime_url, Path(tmp_dir))
+                findings.extend(zap_findings)
+                logger.info(
+                    "Merged %d ZAP finding(s); unified finding count is %d.",
+                    len(zap_findings),
+                    len(findings),
+                )
+            except Exception:
+                logger.exception("Unexpected ZAP integration failure; returning available scanner findings.")
+
         severity_summary = summarize_findings(findings)
 
         # Phase 4: AI-assisted vulnerability analysis (graceful fallback)
@@ -215,7 +228,12 @@ def scan_repository(repository_url: str) -> Dict[str, Any]:
                 "name": repo_name,
                 "url": canonical_url,
             },
-            "scanner": "semgrep + osv-scanner + checkov",
+            "runtime_url": runtime_url,
+            "scanner": (
+                "semgrep + osv-scanner + checkov + zap"
+                if runtime_url
+                else "semgrep + osv-scanner + checkov"
+            ),
             "total_findings": len(findings),
             "severity_summary": severity_summary.model_dump(),
             "findings": [f.model_dump() for f in findings],

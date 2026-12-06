@@ -59,8 +59,17 @@ class CombinedScanTests(unittest.TestCase):
             severity="INFO",
             file_path="Dockerfile",
         )
+        zap_finding = Finding(
+            scanner="zap",
+            rule_id="10020",
+            title="Missing X-Frame-Options Header",
+            description="Runtime header finding",
+            severity="MEDIUM",
+            file_path="http://localhost:5050/",
+        )
         received_scanner_paths = []
         analysis_calls = []
+        runtime_url = "http://localhost:5050"
 
         def clone_repo(_url, clone_path):
             clone_path.mkdir(parents=True)
@@ -73,9 +82,14 @@ class CombinedScanTests(unittest.TestCase):
             received_scanner_paths.append(clone_path)
             return [checkov_finding]
 
+        def run_zap(target_url, work_dir):
+            self.assertEqual(target_url, runtime_url)
+            self.assertEqual(work_dir, Path(clone.call_args.args[1]).parent)
+            return [zap_finding]
+
         def analyze(findings):
             analysis_calls.append(findings)
-            self.assertEqual(len(findings), 3)
+            self.assertEqual(len(findings), 4)
             return findings, True
 
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -112,22 +126,26 @@ class CombinedScanTests(unittest.TestCase):
                 "app.services.checkov_service.scan_checkov_repository",
                 side_effect=run_checkov,
             ), patch(
+                "app.services.zap_service.scan_zap_target",
+                side_effect=run_zap,
+            ), patch(
                 "app.services.ai_service.analyze_findings",
                 side_effect=analyze,
             ):
-                result = scan_repository("https://github.com/example/repo")
+                result = scan_repository("https://github.com/example/repo", runtime_url)
 
         self.assertEqual(len(received_scanner_paths), 2)
         self.assertTrue(all(path == clone.call_args.args[1] for path in received_scanner_paths))
-        self.assertEqual(result["total_findings"], 3)
+        self.assertEqual(result["total_findings"], 4)
         self.assertEqual(result["severity_summary"]["high"], 1)
-        self.assertEqual(result["severity_summary"]["medium"], 1)
+        self.assertEqual(result["severity_summary"]["medium"], 2)
         self.assertEqual(result["severity_summary"]["info"], 1)
         self.assertTrue(result["ai_analysis_available"])
+        self.assertEqual(result["runtime_url"], runtime_url)
         self.assertEqual(len(analysis_calls), 1)
         self.assertEqual(
             {finding["scanner"] for finding in result["findings"]},
-            {"semgrep", "osv-scanner", "checkov"},
+            {"semgrep", "osv-scanner", "checkov", "zap"},
         )
 
     def test_osv_integration_exception_keeps_semgrep_results(self):

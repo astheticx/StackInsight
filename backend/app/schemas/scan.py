@@ -1,6 +1,35 @@
-from pydantic import BaseModel
+from urllib.parse import urlsplit
+
+from pydantic import BaseModel, field_validator
 from typing import List, Optional
-from app.schemas.repository import RepositoryInfo
+
+from app.schemas.repository import RepositoryInfo, RepositoryRequest
+
+
+class ScanRequest(RepositoryRequest):
+    runtime_url: Optional[str] = None
+
+    @field_validator("runtime_url")
+    @classmethod
+    def validate_runtime_url(cls, value: Optional[str]) -> Optional[str]:
+        if value is None or not value.strip():
+            return None
+
+        value = value.strip()
+        parts = urlsplit(value)
+        try:
+            parts.port
+        except ValueError as error:
+            raise ValueError("Runtime URL must contain a valid port.") from error
+        if (
+            parts.scheme.lower() not in {"http", "https"}
+            or not parts.hostname
+            or any(character.isspace() for character in value)
+            or parts.username is not None
+            or parts.password is not None
+        ):
+            raise ValueError("Runtime URL must be an HTTP or HTTPS URL without embedded credentials.")
+        return value
 
 class AIAnalysis(BaseModel):
     explanation: str
@@ -40,6 +69,7 @@ class SeveritySummary(BaseModel):
 class ScanResponse(BaseModel):
     status: str = "completed"
     repository: RepositoryInfo
+    runtime_url: Optional[str] = None
     scanner: str = "semgrep"
     total_findings: int = 0
     severity_summary: SeveritySummary

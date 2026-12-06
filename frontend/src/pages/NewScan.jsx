@@ -23,6 +23,7 @@ function ErrorAlert({ message }) {
 
 export default function NewScan() {
   const [url, setUrl] = useState('')
+  const [runtimeUrl, setRuntimeUrl] = useState('')
   const [preparing, setPreparing] = useState(false)
   const [scanning, setScanning] = useState(false)
   const [prepareError, setPrepareError] = useState(null)
@@ -71,8 +72,8 @@ export default function NewScan() {
       const targetUrl = preparedRepo.repository?.url || url.trim()
       const { data } = await axios.post(
         `${API_BASE}/api/scans/semgrep`,
-        { repository_url: targetUrl },
-        { timeout: 240_000 }
+        { repository_url: targetUrl, runtime_url: runtimeUrl.trim() || null },
+        { timeout: 600_000 }
       )
       setScanResult(data)
     } catch (err) {
@@ -97,7 +98,7 @@ export default function NewScan() {
         <div className="mb-8">
           <h2 className="text-3xl font-bold tracking-tight text-white">New Scan</h2>
           <p className="mt-1 text-sm text-gray-400">
-            Prepare a public GitHub repository and run a Semgrep security scan.
+            Prepare a public GitHub repository and run the available security scanners.
           </p>
         </div>
 
@@ -123,6 +124,26 @@ export default function NewScan() {
             />
             <p className="mt-1.5 text-xs text-gray-500">
               Enter a public GitHub repository URL (e.g., https://github.com/owner/repo).
+            </p>
+          </div>
+
+          <div>
+            <label htmlFor="runtime-url" className="mb-2 block text-sm font-medium text-gray-300">
+              Runtime URL <span className="font-normal text-gray-500">(optional)</span>
+            </label>
+            <input
+              id="runtime-url"
+              type="url"
+              value={runtimeUrl}
+              onChange={(e) => setRuntimeUrl(e.target.value)}
+              placeholder="http://localhost:5050"
+              disabled={preparing || scanning}
+              className="w-full rounded-lg border border-gray-600 bg-gray-800 px-4 py-2.5 text-sm text-white
+                         placeholder-gray-500 transition-colors focus:border-cyan-500 focus:outline-none
+                         focus:ring-1 focus:ring-cyan-500 disabled:opacity-50"
+            />
+            <p className="mt-1.5 text-xs text-gray-500">
+              Optional passive ZAP Baseline scan. Only scan systems you are authorized to assess.
             </p>
           </div>
 
@@ -204,7 +225,7 @@ export default function NewScan() {
                 {scanning ? (
                   <>
                     <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-                    Running Semgrep Security Scan… (please wait)
+                    Running Security Scanners… (please wait)
                   </>
                 ) : (
                   <>
