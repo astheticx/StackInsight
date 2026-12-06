@@ -19,6 +19,7 @@ import {
   Code2,
   FileCode2,
   Filter,
+  GitMerge,
   Package,
   Search,
   Shield,
@@ -38,6 +39,13 @@ const SEVERITY_COLORS = {
   INFO: '#94a3b8',
 }
 const SCANNER_COLORS = ['#22d3ee', '#818cf8', '#34d399', '#f472b6', '#fbbf24', '#a78bfa']
+const PRIORITY_STYLES = {
+  P1: 'border-rose-400/25 bg-rose-400/10 text-rose-200',
+  P2: 'border-orange-400/25 bg-orange-400/10 text-orange-200',
+  P3: 'border-yellow-400/25 bg-yellow-400/10 text-yellow-200',
+  P4: 'border-sky-400/25 bg-sky-400/10 text-sky-200',
+  P5: 'border-slate-500/25 bg-slate-500/10 text-slate-300',
+}
 const TOOLTIP_STYLE = {
   backgroundColor: '#0b1220',
   border: '1px solid #263244',
@@ -555,6 +563,9 @@ export default function ScanResultsDashboard({ scanData }) {
   const [aiOnly, setAiOnly] = useState(false)
 
   const findings = Array.isArray(scanData.findings) ? scanData.findings : EMPTY_FINDINGS
+  const correlationGroups = Array.isArray(scanData.correlation_groups)
+    ? scanData.correlation_groups
+    : []
   const { counts, scannerRows, scannerNames, aiAnalyzed, riskScore, riskLevel } = useMemo(() => {
     const severityCounts = Object.fromEntries(SEVERITIES.map((severity) => [severity, 0]))
     const scannerCounts = new Map()
@@ -727,6 +738,75 @@ export default function ScanResultsDashboard({ scanData }) {
           <ScannerChart scannerRows={scannerRows} />
         </ChartPanel>
       </section>
+
+      {correlationGroups.length > 0 && (
+        <section aria-label="Correlated findings" className="space-y-3">
+          <div>
+            <h3 className="flex items-center gap-2 text-base font-semibold text-white">
+              <GitMerge size={16} className="text-cyan-300" />
+              Correlated findings
+            </h3>
+            <p className="mt-1 text-xs text-slate-500">
+              Deterministic cross-scanner matches. Original findings and severities remain unchanged.
+            </p>
+          </div>
+          <div className="grid gap-3 lg:grid-cols-2">
+            {correlationGroups.map((group, index) => {
+              const relatedFindings = (group.finding_indices || [])
+                .map((findingIndex) => findings[findingIndex])
+                .filter(Boolean)
+              return (
+                <article
+                  key={group.id || `correlation-${index}`}
+                  className="rounded-xl border border-cyan-400/15 bg-slate-900/80 p-4"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <h4 className="min-w-0 flex-1 text-sm font-semibold text-slate-100">
+                      {group.title || 'Related scanner findings'}
+                    </h4>
+                    <span className={`rounded-md border px-2 py-1 text-[10px] font-bold ${PRIORITY_STYLES[group.priority] || PRIORITY_STYLES.P5}`}>
+                      {group.priority || 'P5'}
+                    </span>
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-1.5 text-[10px]">
+                    <span className="rounded border border-cyan-400/20 bg-cyan-400/5 px-2 py-1 text-cyan-200">
+                      {group.correlation_level || 'HIGH'} confidence · evidence score {group.correlation_score ?? '—'}
+                    </span>
+                    {(group.scanners || []).map((name) => (
+                      <span key={name} className="rounded border border-slate-700 px-2 py-1 text-slate-400">
+                        {name}
+                      </span>
+                    ))}
+                    {group.runtime_confirmed && (
+                      <span className="rounded border border-emerald-400/20 bg-emerald-400/5 px-2 py-1 text-emerald-200">
+                        Runtime confirmed
+                      </span>
+                    )}
+                  </div>
+                  {relatedFindings.length > 0 && (
+                    <ul className="mt-3 space-y-1.5 border-t border-slate-800 pt-3">
+                      {relatedFindings.map((finding, findingIndex) => (
+                        <li key={`${finding.scanner}-${finding.rule_id}-${findingIndex}`} className="text-xs text-slate-300">
+                          <span className="mr-1.5 text-slate-500">{finding.scanner}</span>
+                          {finding.title}
+                          <span className="ml-1.5 text-slate-500">{normalizeSeverity(finding.severity)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {group.evidence?.length > 0 && (
+                    <ul className="mt-3 list-disc space-y-1 pl-4 text-[11px] leading-relaxed text-slate-400">
+                      {group.evidence.map((reason, reasonIndex) => (
+                        <li key={`${reasonIndex}-${reason}`}>{reason}</li>
+                      ))}
+                    </ul>
+                  )}
+                </article>
+              )
+            })}
+          </div>
+        </section>
+      )}
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-2">

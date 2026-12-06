@@ -211,6 +211,14 @@ def scan_repository(repository_url: str, runtime_url: Optional[str] = None) -> D
             except Exception:
                 logger.exception("Unexpected ZAP integration failure; returning available scanner findings.")
 
+        correlation_groups = []
+        try:
+            from app.services.correlation_service import correlate_findings
+            correlation_groups = correlate_findings(findings)
+            logger.info("Generated %d deterministic correlation group(s).", len(correlation_groups))
+        except Exception:
+            logger.exception("Finding correlation failed; returning ungrouped scanner findings.")
+
         severity_summary = summarize_findings(findings)
 
         # Phase 4: AI-assisted vulnerability analysis (graceful fallback)
@@ -237,6 +245,7 @@ def scan_repository(repository_url: str, runtime_url: Optional[str] = None) -> D
             "total_findings": len(findings),
             "severity_summary": severity_summary.model_dump(),
             "findings": [f.model_dump() for f in findings],
+            "correlation_groups": [group.model_dump() for group in correlation_groups],
             "ai_analysis_available": ai_available,
         }
     finally:

@@ -50,6 +50,9 @@ class CombinedScanTests(unittest.TestCase):
             description="Package dependency finding",
             severity="MEDIUM",
             file_path="requirements.txt",
+            package_name="tornado",
+            package_version="4.5.1",
+            ecosystem="PyPI",
         )
         checkov_finding = Finding(
             scanner="checkov",
@@ -61,11 +64,14 @@ class CombinedScanTests(unittest.TestCase):
         )
         zap_finding = Finding(
             scanner="zap",
-            rule_id="10020",
-            title="Missing X-Frame-Options Header",
-            description="Runtime header finding",
-            severity="MEDIUM",
+            rule_id="10036-2",
+            title="Server version disclosure",
+            description="Runtime server version evidence",
+            severity="INFO",
             file_path="http://localhost:5050/",
+            runtime_technology="TornadoServer",
+            runtime_version="4.5.1",
+            runtime_evidence="TornadoServer/4.5.1",
         )
         received_scanner_paths = []
         analysis_calls = []
@@ -138,11 +144,17 @@ class CombinedScanTests(unittest.TestCase):
         self.assertTrue(all(path == clone.call_args.args[1] for path in received_scanner_paths))
         self.assertEqual(result["total_findings"], 4)
         self.assertEqual(result["severity_summary"]["high"], 1)
-        self.assertEqual(result["severity_summary"]["medium"], 2)
-        self.assertEqual(result["severity_summary"]["info"], 1)
+        self.assertEqual(result["severity_summary"]["medium"], 1)
+        self.assertEqual(result["severity_summary"]["info"], 2)
         self.assertTrue(result["ai_analysis_available"])
         self.assertEqual(result["runtime_url"], runtime_url)
         self.assertEqual(len(analysis_calls), 1)
+        self.assertEqual(len(result["correlation_groups"]), 1)
+        correlation = result["correlation_groups"][0]
+        self.assertEqual(correlation["finding_indices"], [1, 3])
+        self.assertEqual(correlation["correlation_score"], 100)
+        self.assertEqual(correlation["priority"], "P2")
+        self.assertTrue(correlation["runtime_confirmed"])
         self.assertEqual(
             {finding["scanner"] for finding in result["findings"]},
             {"semgrep", "osv-scanner", "checkov", "zap"},

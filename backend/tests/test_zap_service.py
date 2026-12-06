@@ -116,6 +116,49 @@ class ZapReportTests(unittest.TestCase):
         self.assertEqual(findings[1].severity, "INFO")
         self.assertEqual(findings[1].file_path, original_target)
 
+    def test_server_alert_preserves_verified_tornado_version_evidence(self):
+        findings = normalize_zap_report(
+            {
+                "site": [
+                    {
+                        "alerts": [
+                            {
+                                "alertRef": "10036-2",
+                                "alert": "Server version disclosure",
+                                "otherinfo": "Server: TornadoServer/4.5.1",
+                                "instances": [
+                                    {
+                                        "uri": "http://localhost:5050/",
+                                        "evidence": "TornadoServer/4.5.1",
+                                    }
+                                ],
+                            },
+                            {
+                                "alertRef": "10020",
+                                "alert": "TornadoServer/4.5.1",
+                                "instances": [
+                                    {"uri": "http://localhost:5050/", "evidence": "TornadoServer/4.5.1"}
+                                ],
+                            },
+                            {
+                                "alertRef": "10036-2",
+                                "alert": "TornadoServer/4.5.1",
+                                "instances": [{"uri": "http://localhost:5050/"}],
+                            },
+                        ]
+                    }
+                ]
+            },
+            "http://localhost:5050",
+        )
+
+        self.assertEqual(findings[0].runtime_technology, "TornadoServer")
+        self.assertEqual(findings[0].runtime_version, "4.5.1")
+        self.assertEqual(findings[0].runtime_evidence, "TornadoServer/4.5.1")
+        self.assertIsNone(findings[1].runtime_technology)
+        self.assertIsNone(findings[1].runtime_version)
+        self.assertIsNone(findings[2].runtime_technology)
+
     def test_missing_docker_returns_no_findings(self):
         with patch("app.services.zap_service.shutil.which", return_value=None):
             self.assertEqual(scan_zap_target("http://localhost:5050", Path(".")), [])

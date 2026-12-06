@@ -24,6 +24,12 @@ ZAP_SEVERITIES = {
     "3": "HIGH",
     "4": "CRITICAL",
 }
+RUNTIME_SERVER_ALERT_ID = "10036"
+TORNADO_SERVER_EVIDENCE = re.compile(
+    r"(?<![A-Za-z0-9])(?P<technology>TornadoServer)/"
+    r"(?P<version>\d+(?:\.\d+){1,3}(?:[-+][A-Za-z0-9.-]+)?)",
+    re.IGNORECASE,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -70,6 +76,38 @@ def _user_facing_instance_url(
             (original_target.scheme, authority, instance.path, instance.query, instance.fragment)
         )
     return instance_url
+
+
+def _runtime_server_evidence(alert: Dict[str, Any]) -> Optional[Dict[str, str]]:
+    alert_id = str(alert.get("alertRef", ""))
+    if not (
+        alert_id == RUNTIME_SERVER_ALERT_ID
+        or (
+            alert_id.startswith(f"{RUNTIME_SERVER_ALERT_ID}-")
+            and alert_id[len(RUNTIME_SERVER_ALERT_ID) + 1 :].isdigit()
+        )
+    ):
+        return None
+
+    evidence_values = [alert.get("otherinfo")]
+    instances = alert.get("instances")
+    if isinstance(instances, list):
+        for instance in instances:
+            if isinstance(instance, dict):
+                evidence_values.extend((instance.get("evidence"), instance.get("otherinfo")))
+
+    for value in evidence_values:
+        if not isinstance(value, str):
+            continue
+        match = TORNADO_SERVER_EVIDENCE.search(value)
+        if match:
+            evidence = match.group(0)
+            return {
+                "technology": match.group("technology"),
+                "version": match.group("version"),
+                "evidence": evidence,
+            }
+    return None
 
 
 def normalize_zap_report(
@@ -134,6 +172,7 @@ def normalize_zap_report(
             cwe = []
             if str(raw_cwe or "").isdigit() and int(raw_cwe) > 0:
                 cwe = [f"CWE-{int(raw_cwe)}"]
+            runtime_evidence = _runtime_server_evidence(alert)
 
             findings.append(
                 Finding(
@@ -145,6 +184,11 @@ def normalize_zap_report(
                     file_path=location,
                     cwe=cwe,
                     owasp=[],
+                    runtime_technology=(
+                        runtime_evidence["technology"] if runtime_evidence else None
+                    ),
+                    runtime_version=runtime_evidence["version"] if runtime_evidence else None,
+                    runtime_evidence=runtime_evidence["evidence"] if runtime_evidence else None,
                 )
             )
     return findings

@@ -1,6 +1,6 @@
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 from typing import List, Optional
 
 from app.schemas.repository import RepositoryInfo, RepositoryRequest
@@ -56,6 +56,21 @@ class Finding(BaseModel):
     fixed_version: Optional[str] = None
     resource: Optional[str] = None
     guideline: Optional[str] = None
+    runtime_technology: Optional[str] = None
+    runtime_version: Optional[str] = None
+    runtime_evidence: Optional[str] = None
+
+
+class CorrelationGroup(BaseModel):
+    id: str
+    title: str
+    finding_indices: List[int] = Field(default_factory=list)
+    scanners: List[str] = Field(default_factory=list)
+    correlation_score: int
+    correlation_level: str
+    evidence: List[str] = Field(default_factory=list)
+    runtime_confirmed: bool = False
+    priority: str
 
 
 class SeveritySummary(BaseModel):
@@ -74,4 +89,5 @@ class ScanResponse(BaseModel):
     total_findings: int = 0
     severity_summary: SeveritySummary
     findings: List[Finding] = []
+    correlation_groups: List[CorrelationGroup] = Field(default_factory=list)
     ai_analysis_available: bool = False
